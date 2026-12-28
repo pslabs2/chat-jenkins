@@ -104,7 +104,7 @@ spec:
                                     uv run --no-sync pytest \
                                         --junitxml=reports/junit.xml
 
-                                    uv build
+                                    uv build --wheel
                                 '''
                             }
                         }
