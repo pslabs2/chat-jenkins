@@ -333,7 +333,12 @@ spec:
                 }
                 container('tooling') {
                     sh 'python -m pip install --disable-pip-version-check --no-cache-dir --target .ci-state/deps -r ci/requirements.txt'
-                    withCredentials([string(credentialsId: 'infra-gitops', variable: 'INFRA_TOKEN')]) {
+                    withCredentials([
+                        string(
+                            credentialsId: 'infra-gitops', 
+                            variable: 'INFRA_TOKEN'
+                            )
+                        ]) {
                         sh '''
                             set +x
                             export PYTHONPATH="$PWD/.ci-state/deps"
