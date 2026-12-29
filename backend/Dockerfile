@@ -2,6 +2,10 @@ ARG PYTHON_VERSION=3.12
 
 FROM python:${PYTHON_VERSION}-slim
 
+LABEL org.opencontainers.image.source="https://github.com/pslabs2/chat-jenkins" \
+    org.opencontainers.image.title="chat-jenkins-backend" \
+    org.opencontainers.image.description="FastAPI backend for Chat Jenkins"
+
 COPY --from=ghcr.io/astral-sh/uv:0.13 /uv /usr/local/bin/uv
 
 ENV UV_COMPILE_BYTECODE=1 \
@@ -23,5 +27,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 # Numeric, so Kubernetes can verify runAsNonRoot (65534 = nobody).
 USER 65534:65534
+
 EXPOSE 8000
+
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
