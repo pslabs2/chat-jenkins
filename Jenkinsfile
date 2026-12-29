@@ -169,7 +169,17 @@ spec:
                 }
             }
             steps {
-                checkout scm
+                script {
+                    def scmVars = checkout scm
+
+                    if (!scmVars.GIT_COMMIT) {
+                        error('Unable to determine Git commit SHA')
+                    }
+
+                    env.GIT_COMMIT = scmVars.GIT_COMMIT
+                    echo "Publishing commit: ${env.GIT_COMMIT}"
+                }
+
                 container('docker') {
                     withCredentials([usernamePassword(
                         credentialsId: 'ghcr-publish',
@@ -178,6 +188,14 @@ spec:
                     )]) {
                         sh '''
                             set -eu
+
+                            if [ -n "${TAG_NAME:-}" ]; then
+                                image_tag="$TAG_NAME"
+                            else
+                                : "${GIT_COMMIT:?GIT_COMMIT is not set}"
+                                image_tag="sha-$(printf '%s' "$GIT_COMMIT" | cut -c1-7)"
+                            fi
+                            echo "Publishing image tag: $image_tag"
 
                             attempt=0
                             until docker info >/dev/null 2>&1; do
@@ -193,12 +211,6 @@ spec:
                             printf '%s' "$GHCR_TOKEN" |
                                 docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
                             trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
-
-                            if [ -n "${TAG_NAME:-}" ]; then
-                                image_tag="$TAG_NAME"
-                            else
-                                image_tag="sha-$(printf '%s' "$GIT_COMMIT" | cut -c1-7)"
-                            fi
 
                             for component in backend frontend; do
                                 image="ghcr.io/pslabs2/chat-jenkins-$component"
