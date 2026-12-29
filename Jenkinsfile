@@ -172,7 +172,7 @@ spec:
                 checkout scm
                 container('docker') {
                     withCredentials([usernamePassword(
-                        credentialsId: 'ghcr-credentials',
+                        credentialsId: 'ghcr-publish',
                         usernameVariable: 'GHCR_USERNAME',
                         passwordVariable: 'GHCR_TOKEN'
                     )]) {
