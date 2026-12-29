@@ -3,3 +3,7 @@ dist
 *.local
 Dockerfile
 .dockerignore
+.npm-cache
+reports
+.env
+.env.*

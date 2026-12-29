@@ -10,6 +10,7 @@ RUN npm run build
 
 # Runs as a non-root user (101) on 8080, so it works under runAsNonRoot.
 FROM nginxinc/nginx-unprivileged:1-alpine
+LABEL org.opencontainers.image.source="https://github.com/pslabs2/chat-jenkins"
 ENV BACKEND_URL=http://backend:8000
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html

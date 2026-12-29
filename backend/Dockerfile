@@ -1,6 +1,7 @@
 ARG PYTHON_VERSION=3.12
 
 FROM python:${PYTHON_VERSION}-slim
+LABEL org.opencontainers.image.source="https://github.com/pslabs2/chat-jenkins"
 
 COPY --from=ghcr.io/astral-sh/uv:0.13 /uv /usr/local/bin/uv
 
