@@ -42,7 +42,7 @@ spec:
 
     options {
         timestamps()
-        timeout(time: 15, unit: 'MINUTES')
+        timeout(time: 30, unit: 'MINUTES')
         disableConcurrentBuilds(abortPrevious: true)
         skipDefaultCheckout(true)
 
@@ -85,6 +85,7 @@ spec:
                             }
                         }
                     }
+
                 }
 
                 stage('Backend') {
@@ -108,6 +109,108 @@ spec:
                                 '''
                             }
                         }
+                    }
+
+                }
+            }
+        }
+
+        stage('Publish container images') {
+            agent {
+                kubernetes {
+                    defaultContainer 'jnlp'
+                    yaml '''
+apiVersion: v1
+kind: Pod
+spec:
+  securityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+
+  containers:
+    - name: docker
+      image: docker:29-cli
+      command: ["cat"]
+      tty: true
+      env:
+        - name: DOCKER_HOST
+          value: tcp://localhost:2375
+        - name: DOCKER_TLS_CERTDIR
+          value: ""
+        - name: DOCKER_CONFIG
+          value: /tmp/.docker
+
+    - name: docker-daemon
+      image: docker:29-dind
+      command: ["dockerd-entrypoint.sh"]
+      args: ["--host=tcp://0.0.0.0:2375"]
+      env:
+        - name: DOCKER_TLS_CERTDIR
+          value: ""
+      securityContext:
+        privileged: true
+        runAsUser: 0
+      resources:
+        requests:
+          cpu: 250m
+          memory: 512Mi
+        limits:
+          cpu: "2"
+          memory: 2Gi
+'''
+                }
+            }
+            when {
+                beforeAgent true
+                anyOf {
+                    branch 'main'
+                    tag pattern: 'v*', comparator: 'GLOB'
+                }
+            }
+            steps {
+                checkout scm
+                container('docker') {
+                    withCredentials([usernamePassword(
+                        credentialsId: 'ghcr-credentials',
+                        usernameVariable: 'GHCR_USERNAME',
+                        passwordVariable: 'GHCR_TOKEN'
+                    )]) {
+                        sh '''
+                            set -eu
+
+                            attempt=0
+                            until docker info >/dev/null 2>&1; do
+                                attempt=$((attempt + 1))
+                                if [ "$attempt" -ge 30 ]; then
+                                    echo "Docker daemon did not become ready" >&2
+                                    exit 1
+                                fi
+                                sleep 2
+                            done
+
+                            mkdir -p "$DOCKER_CONFIG"
+                            printf '%s' "$GHCR_TOKEN" |
+                                docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
+                            trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+
+                            if [ -n "${TAG_NAME:-}" ]; then
+                                image_tag="$TAG_NAME"
+                            else
+                                image_tag="sha-$(printf '%s' "$GIT_COMMIT" | cut -c1-7)"
+                            fi
+
+                            for component in backend frontend; do
+                                image="ghcr.io/pslabs2/chat-jenkins-$component"
+                                docker build --pull --tag "$image:$image_tag" "$component"
+                                docker push "$image:$image_tag"
+
+                                if [ "${BRANCH_NAME:-}" = "main" ]; then
+                                    docker tag "$image:$image_tag" "$image:latest"
+                                    docker push "$image:latest"
+                                fi
+                            done
+                        '''
                     }
                 }
             }
